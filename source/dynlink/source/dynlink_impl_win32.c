@@ -33,18 +33,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifndef LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR
-	#define LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR 0x00000100
-#endif
-
-#ifndef LOAD_LIBRARY_SEARCH_USER_DIRS
-	#define LOAD_LIBRARY_SEARCH_USER_DIRS 0x00000400
-#endif
-
-#ifndef LOAD_LIBRARY_SEARCH_SYSTEM32
-	#define LOAD_LIBRARY_SEARCH_SYSTEM32 0x00000800
-#endif
-
 /* -- Methods -- */
 
 const char *dynlink_impl_interface_prefix_win32(void)
@@ -117,7 +105,7 @@ dynlink_impl dynlink_impl_interface_load_win32(struct dynlink_type *handle)
 				}
 			}
 
-			impl = LoadLibraryExA(native_path, NULL, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_USER_DIRS | LOAD_LIBRARY_SEARCH_SYSTEM32);
+			impl = LoadLibraryExA(native_path, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
 
 			free(native_path);
 		}
@@ -129,6 +117,14 @@ dynlink_impl dynlink_impl_interface_load_win32(struct dynlink_type *handle)
 
 	if (impl == NULL)
 	{
+		{
+			char found[MAX_PATH] = { 0 };
+			char env_path[4096] = { 0 };
+			DWORD r = SearchPathA(NULL, "lua51.dll", NULL, MAX_PATH, found, NULL);
+			GetEnvironmentVariableA("PATH", env_path, sizeof(env_path));
+			log_write("metacall", LOG_LEVEL_ERROR, "#461 diag: SearchPath lua51.dll -> %lu '%s' err %lu", (unsigned long)r, found, (unsigned long)GetLastError());
+			log_write("metacall", LOG_LEVEL_ERROR, "#461 diag: PATH=%.1500s", env_path);
+		}
 		dynlink_impl_interface_error_win32("Failed to load", dynlink_get_path(handle));
 
 		return NULL;
