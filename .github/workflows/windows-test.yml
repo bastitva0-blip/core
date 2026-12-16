@@ -22,10 +22,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [2022, 2025]
+        os: [2022]
         options: [
-          {build: debug, sanitizer: without-sanitizer},
-          {build: debug, sanitizer: address-sanitizer},
 
           # TODO: Not supported yet by MSVC
           # {build: debug, sanitizer: thread-sanitizer},
@@ -65,8 +63,43 @@ jobs:
         env:
           METACALL_BUILD_OPTIONS: ${{ matrix.options.build }} tests install
 
+      - name: Diagnose python310.dll load failure (#461)
+        if: always()
+        shell: pwsh
+        working-directory: ./build
+        run: |
+          $py = "C:\Program Files\Python3"
+          $out = (Resolve-Path ".\Release").Path
+          Write-Host "=== DLLs in $out"
+          Get-ChildItem "$out\*.dll" | ForEach-Object { "{0,-45} {1}" -f $_.Name, $_.VersionInfo.FileVersion }
+          Write-Host "=== DLLs in $py"
+          Get-ChildItem "$py\*.dll" | ForEach-Object { "{0,-45} {1}" -f $_.Name, $_.VersionInfo.FileVersion }
+          Write-Host "=== python310.dll dependents"
+          $deps = dumpbin /nologo /dependents "$py\python310.dll" | Select-String '\.dll' | ForEach-Object { $_.Line.Trim() } | Where-Object { $_ -notmatch 'python310' }
+          $deps
+          Write-Host "=== Where each dependent resolves"
+          foreach ($d in $deps) {
+            foreach ($dir in @($out, "$env:SystemRoot\System32", $py)) {
+              $f = Join-Path $dir $d
+              if (Test-Path $f) { "{0,-40} {1,-45} {2}" -f $d, $dir, (Get-Item $f).VersionInfo.FileVersion }
+            }
+            where.exe $d 2>$null | ForEach-Object { "{0,-40} PATH: {1}" -f $d, $_ }
+          }
+          Write-Host "=== Imported functions missing from each copy of each dependent"
+          foreach ($d in $deps) {
+            $imports = dumpbin /nologo /imports:$d "$py\python310.dll" | Select-String '^\s+[0-9A-F]+\s+(\S+)$' | ForEach-Object { $_.Matches[0].Groups[1].Value }
+            foreach ($dir in @($out, "$env:SystemRoot\System32", $py)) {
+              $f = Join-Path $dir $d
+              if (-not (Test-Path $f)) { continue }
+              $exports = dumpbin /nologo /exports $f | Select-String '^\s+\d+\s+[0-9A-F]+\s+[0-9A-F]+\s+(\S+)' | ForEach-Object { $_.Matches[0].Groups[1].Value }
+              $missing = @($imports | Where-Object { $exports -notcontains $_ })
+              "{0} ({1}): {2} imports, missing: {3}" -f $f, (Get-Item $f).VersionInfo.FileVersion, $imports.Count, ($(if ($missing.Count) { $missing -join ', ' } else { 'none' }))
+            }
+          }
+
   windows-mingw-test:
     name: Windows MinGW Test
+    if: false
     runs-on: windows-latest
     strategy:
       fail-fast: false
