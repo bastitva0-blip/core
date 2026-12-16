@@ -74,9 +74,6 @@ if(PROJECT_OS_FAMILY STREQUAL win32 AND Python3_LIBRARY)
 		PATHS "${Python3_ROOT_DIR}"
 		NO_DEFAULT_PATH
 	)
-	# Copy the DLL to the output directory
-	execute_process(COMMAND ${CMAKE_COMMAND} -E make_directory "${PROJECT_OUTPUT_DIR}")
-	file(COPY "${Python3_LIBRARY_NAME_PATH}" DESTINATION "${PROJECT_OUTPUT_DIR}")
 endif()
 
 if(NOT Python3_LIBRARY_NAME_PATH)
