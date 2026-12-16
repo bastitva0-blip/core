@@ -14,29 +14,12 @@ if(NOT NodeJS_FOUND)
 	return()
 endif()
 
-# Copy NodeJS DLL into project output directory
-# TODO: https://cmake.org/cmake/help/latest/command/file.html#get-runtime-dependencies
-# TODO: https://gist.github.com/micahsnyder/5d98ac8548b429309ec5a35bca9366da
-if(NodeJS_LIBRARY_NAME_PATH AND WIN32)
-	execute_process(COMMAND ${CMAKE_COMMAND} -E make_directory ${PROJECT_OUTPUT_DIR})
-	file(COPY "${NodeJS_LIBRARY_NAME_PATH}" DESTINATION ${PROJECT_OUTPUT_DIR})
-endif()
-
-# Runtime (pack NodeJS DLL in windows)
-# TODO: https://cmake.org/cmake/help/latest/command/file.html#get-runtime-dependencies
-# TODO: https://gist.github.com/micahsnyder/5d98ac8548b429309ec5a35bca9366da
+# Runtime
 set(NodeJS_LIBRARY_DEVELOPMENT "${NodeJS_LIBRARY}")
 
 if(NodeJS_LIBRARY_NAME_PATH AND WIN32)
-	install(FILES
-		"${NodeJS_LIBRARY_NAME_PATH}"
-		DESTINATION ${INSTALL_LIB}
-		COMPONENT runtime
-	)
-
-	get_filename_component(NodeJS_LIBRARY_NAME "${NodeJS_LIBRARY_NAME_PATH}" NAME)
 	set(NodeJS_LIBRARY_DEVELOPMENT "${NodeJS_LIBRARY_NAME_PATH}")
-	set(NodeJS_LIBRARY_INSTALL "${CMAKE_INSTALL_PREFIX}/${INSTALL_LIB}/${NodeJS_LIBRARY_NAME}")
+	set(NodeJS_LIBRARY_INSTALL "${NodeJS_LIBRARY_NAME_PATH}")
 elseif(NodeJS_BUILD_FROM_SOURCE AND NOT WIN32)
 	install(FILES
 		"${NodeJS_LIBRARY}"

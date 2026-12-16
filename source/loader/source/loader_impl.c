@@ -481,7 +481,7 @@ void loader_impl_dependencies_search_paths(struct loader_impl_type *impl, const 
 	}
 	Relative paths are resolved against the loader configuration file's directory
 	(via configuration_object_child_path) before being registered with the OS,
-	so SetDllDirectoryA always receives an absolute path independent of CWD.
+	so AddDllDirectory always receives an absolute path independent of CWD.
 	Reference: https://github.com/metacall/core/issues/760 */
 	struct value_type *search_paths_value = configuration_value_type(impl->config, "search_paths", TYPE_ARRAY);
 
@@ -497,10 +497,11 @@ void loader_impl_dependencies_search_paths(struct loader_impl_type *impl, const 
 			if (value_type_id(search_paths_array[iterator]) == TYPE_STRING)
 			{
 				char resolved_path[PORTABILITY_PATH_SIZE];
+				wchar_t resolved_path_wide[PORTABILITY_PATH_SIZE];
 
 				configuration_object_child_path(impl->config, search_paths_array[iterator], resolved_path);
 
-				if (SetDllDirectoryA(resolved_path) == FALSE)
+				if (MultiByteToWideChar(CP_ACP, 0, resolved_path, -1, resolved_path_wide, PORTABILITY_PATH_SIZE) == 0 || AddDllDirectory(resolved_path_wide) == NULL)
 				{
 					log_write("metacall", LOG_LEVEL_ERROR, "Failed to register the DLL directory %s in loader '%s'; dependencies with other dependant DLLs may fail to load", resolved_path, tag);
 				}

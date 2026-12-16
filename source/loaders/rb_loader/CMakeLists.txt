@@ -219,40 +219,13 @@ install(TARGETS ${target}
 	ARCHIVE DESTINATION ${INSTALL_LIB}		COMPONENT dev
 )
 
-# Runtime (pack Ruby DLL in windows)
-# TODO: https://cmake.org/cmake/help/latest/command/file.html#get-runtime-dependencies
-# TODO: https://gist.github.com/micahsnyder/5d98ac8548b429309ec5a35bca9366da
+# Runtime
 set(Ruby_LIBRARY_DEVELOPMENT "${Ruby_LIBRARY_NAME_PATH}")
-
-if(Ruby_LIBRARY_NAME_PATH AND WIN32)
-	install(FILES
-		"${Ruby_LIBRARY_NAME_PATH}"
-		DESTINATION ${INSTALL_LIB}
-		COMPONENT runtime
-	)
-	set(Ruby_LIBRARY_INSTALL "${CMAKE_INSTALL_PREFIX}/${INSTALL_LIB}/${Ruby_LIBRARY_NAME}")
-else()
-	set(Ruby_LIBRARY_INSTALL "${Ruby_LIBRARY_NAME_PATH}")
-endif()
+set(Ruby_LIBRARY_INSTALL "${Ruby_LIBRARY_NAME_PATH}")
 
 # Define search paths
 set(Ruby_LIBRARY_SEARCH_PATHS_DEVELOPMENT "${Ruby_LIBRARY_SEARCH_PATHS}")
-
-if(Ruby_LIBRARY_SEARCH_PATHS AND WIN32)
-	set(Ruby_LIBRARY_SEARCH_PATHS_INSTALL "")
-
-	foreach(SEARCH_PATH IN LISTS Ruby_LIBRARY_SEARCH_PATHS)
-		install(DIRECTORY
-			"${SEARCH_PATH}"
-			DESTINATION ${INSTALL_LIB}
-			COMPONENT runtime
-		)
-
-		get_filename_component(SEARCH_PATH_FOLDER_NAME "${SEARCH_PATH}" NAME)
-
-		list(APPEND Ruby_LIBRARY_SEARCH_PATHS_INSTALL "${CMAKE_INSTALL_PREFIX}/${INSTALL_LIB}/${SEARCH_PATH_FOLDER_NAME}")
-	endforeach()
-endif()
+set(Ruby_LIBRARY_SEARCH_PATHS_INSTALL "${Ruby_LIBRARY_SEARCH_PATHS}")
 
 #
 # Configuration

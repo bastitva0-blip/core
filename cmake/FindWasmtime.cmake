@@ -143,9 +143,7 @@ if(NOT Wasmtime_LIBRARY OR NOT Wasmtime_INCLUDE_DIR)
 	endif()
 endif()
 
-# Copy Wasmtime DLL to the output directory
 if(Wasmtime_LIBRARY_DLL)
-	file(COPY "${Wasmtime_LIBRARY_DLL}" DESTINATION "${PROJECT_OUTPUT_DIR}")
 	set(Wasmtime_LIBRARY_DEPENDENCIES
 		ws2_32.lib
 		advapi32.lib
