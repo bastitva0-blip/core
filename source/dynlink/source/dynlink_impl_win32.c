@@ -30,6 +30,8 @@
 
 #include <windows.h>
 
+#include <tlhelp32.h>
+
 /* -- Methods -- */
 
 const char *dynlink_impl_interface_prefix_win32(void)
@@ -63,6 +65,38 @@ static void dynlink_impl_interface_error_win32(const char *action, const char *p
 	LocalFree(message_buffer);
 }
 
+static void dynlink_impl_interface_modules_win32(const char *path)
+{
+	HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, GetCurrentProcessId());
+	MODULEENTRY32 entry;
+	HMODULE version = GetModuleHandleA("version.dll");
+	char version_path[MAX_PATH] = "(not loaded)";
+
+	if (version != NULL)
+	{
+		GetModuleFileNameA(version, version_path, MAX_PATH);
+	}
+
+	log_write("metacall", LOG_LEVEL_ERROR, "#461 diag: loading %s failed; version.dll in process: %s", path, version_path);
+
+	if (snapshot == INVALID_HANDLE_VALUE)
+	{
+		return;
+	}
+
+	entry.dwSize = sizeof(MODULEENTRY32);
+
+	if (Module32First(snapshot, &entry))
+	{
+		do
+		{
+			log_write("metacall", LOG_LEVEL_ERROR, "#461 diag: module %s", entry.szExePath);
+		} while (Module32Next(snapshot, &entry));
+	}
+
+	CloseHandle(snapshot);
+}
+
 dynlink_impl dynlink_impl_interface_load_win32(struct dynlink_type *handle)
 {
 	HMODULE impl;
@@ -80,6 +114,8 @@ dynlink_impl dynlink_impl_interface_load_win32(struct dynlink_type *handle)
 	if (impl == NULL)
 	{
 		dynlink_impl_interface_error_win32("Failed to load", dynlink_get_path(handle));
+
+		dynlink_impl_interface_modules_win32(dynlink_get_path(handle));
 
 		return NULL;
 	}
