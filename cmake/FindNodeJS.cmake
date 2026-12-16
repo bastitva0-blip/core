@@ -505,10 +505,6 @@ if(NOT NodeJS_LIBRARY)
 				else()
 					message(FATAL_ERROR "FindNodeJS.cmake failed to build node library")
 				endif()
-
-				# Copy library to MetaCall output path
-				execute_process(COMMAND ${CMAKE_COMMAND} -E make_directory ${PROJECT_OUTPUT_DIR})
-				file(COPY "${NodeJS_COMPILE_PATH}/${NodeJS_LIBRARY_NAME}" DESTINATION ${PROJECT_OUTPUT_DIR})
 			endif()
 		else()
 			message(STATUS "Configure NodeJS shared library")

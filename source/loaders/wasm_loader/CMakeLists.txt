@@ -200,35 +200,12 @@ install(TARGETS ${target}
 	ARCHIVE DESTINATION ${INSTALL_LIB}		COMPONENT dev
 )
 
-# Runtime
-if(Wasmtime_LIBRARY_INSTALLED)
-	install(FILES ${Wasmtime_LIBRARY} DESTINATION ${INSTALL_LIB} COMPONENT runtime)
-	if(WIN32)
-		install(FILES ${Wasmtime_LIBRARY_DLL} DESTINATION ${INSTALL_LIB} COMPONENT runtime)
-	endif()
-endif()
-
 #
 # Configuration
 #
 
-if(Wasmtime_LIBRARY_DLL AND Wasmtime_LIBRARY_INSTALLED)
-	get_filename_component(Wasmtime_LIBRARY_DLL_NAME "${Wasmtime_LIBRARY_DLL}" NAME)
-	set(Wasmtime_LIBRARY_DLL_INSTALL "${CMAKE_INSTALL_PREFIX}/${INSTALL_LIB}/${Wasmtime_LIBRARY_DLL_NAME}")
-else()
-	set(Wasmtime_LIBRARY_DLL_INSTALL "${Wasmtime_LIBRARY_DLL}")
-endif()
-
-# Development
 loader_configuration_begin(wasm_loader)
 if(Wasmtime_LIBRARY_DLL)
 	loader_configuration_deps(wasmtime "${Wasmtime_LIBRARY_DLL}")
 endif()
-loader_configuartion_end_development()
-
-# Install
-loader_configuration_begin(wasm_loader)
-if(Wasmtime_LIBRARY_DLL)
-	loader_configuration_deps(wasmtime "${Wasmtime_LIBRARY_DLL_INSTALL}")
-endif()
-loader_configuartion_end_install()
+loader_configuartion_end()
