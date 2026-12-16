@@ -86,6 +86,13 @@ set_target_properties(${target}
 	FOLDER "${IDE_FOLDER}"
 )
 
+if(WIN32)
+	set_target_properties(${target}
+		PROPERTIES
+		OUTPUT_NAME "metacall_version"
+	)
+endif()
+
 #
 # Include directories
 #
