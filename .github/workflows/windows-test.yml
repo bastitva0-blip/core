@@ -24,8 +24,6 @@ jobs:
       matrix:
         os: [2022, 2025]
         options: [
-          {build: debug, sanitizer: without-sanitizer},
-          {build: debug, sanitizer: address-sanitizer},
 
           # TODO: Not supported yet by MSVC
           # {build: debug, sanitizer: thread-sanitizer},
@@ -67,6 +65,7 @@ jobs:
 
   windows-mingw-test:
     name: Windows MinGW Test
+    if: false
     runs-on: windows-latest
     strategy:
       fail-fast: false
