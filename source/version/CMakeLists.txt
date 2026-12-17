@@ -59,7 +59,7 @@ source_group_by_path(${include_path} "\\\\.h$|\\\\.hpp$"
 #
 
 # Build library
-add_library(${target}
+add_library(${target} STATIC
 	${headers}
 	${sources}
 )
@@ -128,7 +128,7 @@ target_compile_definitions(${target}
 	${target_upper}_EXPORTS # Export API
 
 	PUBLIC
-	$<$<NOT:$<BOOL:${BUILD_SHARED_LIBS}>>:${target_upper}_STATIC_DEFINE>
+	${target_upper}_STATIC_DEFINE
 	${DEFAULT_COMPILE_DEFINITIONS}
 
 	INTERFACE
