@@ -199,6 +199,14 @@ function(configurations_write config_dir config_path)
 			set(CONFIGURATION_GLOBAL "${CONFIGURATION_GLOBAL}\n\t\"rb_loader\":\"${config_dir}/rb_loader.json\",")
 		endif()
 
+		if(OPTION_BUILD_LOADERS_LUA)
+			set(CONFIGURATION_GLOBAL "${CONFIGURATION_GLOBAL}\n\t\"lua_loader\":\"${config_dir}/lua_loader.json\",")
+		endif()
+
+		if(OPTION_BUILD_LOADERS_JAVA)
+			set(CONFIGURATION_GLOBAL "${CONFIGURATION_GLOBAL}\n\t\"java_loader\":\"${config_dir}/java_loader.json\",")
+		endif()
+
 		#if(OPTION_BUILD_LOADERS_JS)
 		#	set(CONFIGURATION_GLOBAL "${CONFIGURATION_GLOBAL}\n\t\"js_loader\":\"${config_dir}/js_loader.json\",")
 		#endif()

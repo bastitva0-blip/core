@@ -200,3 +200,25 @@ install(TARGETS ${target}
 	LIBRARY DESTINATION ${INSTALL_SHARED}	COMPONENT runtime
 	ARCHIVE DESTINATION ${INSTALL_LIB}		COMPONENT dev
 )
+
+#
+# Configuration
+#
+
+if(WIN32 AND JAVA_JVM_LIBRARY)
+	get_filename_component(JAVA_JVM_LIBRARY_DIR "${JAVA_JVM_LIBRARY}" DIRECTORY)
+	get_filename_component(JAVA_JVM_HOME "${JAVA_JVM_LIBRARY_DIR}" DIRECTORY)
+	find_file(JAVA_JVM_LIBRARY_DLL jvm.dll
+		PATHS "${JAVA_JVM_HOME}/bin/server" "${JAVA_JVM_HOME}/jre/bin/server"
+		NO_DEFAULT_PATH
+	)
+endif()
+
+loader_configuration_begin(java_loader)
+if(JAVA_JVM_LIBRARY_DLL)
+	get_filename_component(JAVA_JVM_LIBRARY_SEARCH_PATH "${JAVA_JVM_LIBRARY_DLL}" DIRECTORY)
+	get_filename_component(JAVA_JVM_BIN_PATH "${JAVA_JVM_LIBRARY_SEARCH_PATH}" DIRECTORY)
+	loader_configuration_paths("${JAVA_JVM_LIBRARY_SEARCH_PATH};${JAVA_JVM_BIN_PATH}")
+	loader_configuration_deps(jvm "${JAVA_JVM_LIBRARY_DLL}")
+endif()
+loader_configuartion_end()

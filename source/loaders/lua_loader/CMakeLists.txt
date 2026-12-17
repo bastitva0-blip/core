@@ -189,3 +189,19 @@ install(TARGETS ${target}
 	LIBRARY DESTINATION ${INSTALL_SHARED}	COMPONENT runtime
 	ARCHIVE DESTINATION ${INSTALL_LIB}		COMPONENT dev
 )
+
+#
+# Configuration
+#
+
+if(WIN32 AND LuaJIT_LIBRARY MATCHES "[.]lib$")
+	string(REGEX REPLACE "[.]lib$" ".dll" LuaJIT_LIBRARY_DLL "${LuaJIT_LIBRARY}")
+endif()
+
+loader_configuration_begin(lua_loader)
+if(LuaJIT_LIBRARY_DLL AND EXISTS "${LuaJIT_LIBRARY_DLL}")
+	get_filename_component(LuaJIT_LIBRARY_SEARCH_PATH "${LuaJIT_LIBRARY_DLL}" DIRECTORY)
+	loader_configuration_paths("${LuaJIT_LIBRARY_SEARCH_PATH}")
+	loader_configuration_deps(lua "${LuaJIT_LIBRARY_DLL}")
+endif()
+loader_configuartion_end()
