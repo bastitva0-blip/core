@@ -26,9 +26,23 @@
 
 #include <log/log.h>
 
+#include <portability/portability_path.h>
+
 #include <string.h>
 
 #include <windows.h>
+
+#ifndef LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR
+	#define LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR 0x00000100
+#endif
+
+#ifndef LOAD_LIBRARY_SEARCH_USER_DIRS
+	#define LOAD_LIBRARY_SEARCH_USER_DIRS 0x00000400
+#endif
+
+#ifndef LOAD_LIBRARY_SEARCH_SYSTEM32
+	#define LOAD_LIBRARY_SEARCH_SYSTEM32 0x00000800
+#endif
 
 /* -- Methods -- */
 
@@ -63,6 +77,28 @@ static void dynlink_impl_interface_error_win32(const char *action, const char *p
 	LocalFree(message_buffer);
 }
 
+static HMODULE dynlink_impl_interface_load_search_paths_win32(const char *path)
+{
+	char normalized_path[PORTABILITY_PATH_SIZE];
+	size_t length = strnlen(path, PORTABILITY_PATH_SIZE - 1);
+	size_t iterator;
+	DWORD search_flags = LOAD_LIBRARY_SEARCH_USER_DIRS | LOAD_LIBRARY_SEARCH_SYSTEM32;
+
+	for (iterator = 0; iterator < length; ++iterator)
+	{
+		normalized_path[iterator] = (path[iterator] == '/') ? '\\' : path[iterator];
+	}
+
+	normalized_path[length] = '\0';
+
+	if (portability_path_is_absolute(normalized_path, length + 1) == 0)
+	{
+		search_flags |= LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR;
+	}
+
+	return LoadLibraryExA(normalized_path, NULL, search_flags);
+}
+
 dynlink_impl dynlink_impl_interface_load_win32(struct dynlink_type *handle)
 {
 	HMODULE impl;
@@ -71,6 +107,10 @@ dynlink_impl dynlink_impl_interface_load_win32(struct dynlink_type *handle)
 	if (DYNLINK_FLAGS_CHECK(flags, DYNLINK_FLAGS_BIND_SELF))
 	{
 		impl = GetModuleHandle(NULL);
+	}
+	else if (DYNLINK_FLAGS_CHECK(flags, DYNLINK_FLAGS_BIND_SEARCH_PATHS))
+	{
+		impl = dynlink_impl_interface_load_search_paths_win32(dynlink_get_path(handle));
 	}
 	else
 	{

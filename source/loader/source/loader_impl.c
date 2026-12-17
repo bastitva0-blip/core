@@ -116,8 +116,12 @@ static int loader_impl_dependencies_self_find(struct loader_impl_type *impl, con
 static int loader_impl_dependencies_load(struct loader_impl_type *impl, const char *key_str, struct value_type **paths_array, size_t paths_size);
 
 #if defined(WIN32) || defined(_WIN32)
-static void loader_impl_dependencies_search_paths(struct loader_impl_type *impl, const loader_tag tag);
+static struct vector_type *loader_impl_dependencies_search_paths(struct loader_impl_type *impl, const loader_tag tag);
+
+static void loader_impl_dependencies_search_paths_destroy(struct vector_type *search_paths);
 #endif
+
+static int loader_impl_dependencies_initialize(struct loader_impl_type *impl, struct plugin_type *d, const loader_tag tag);
 
 static struct configuration_type *loader_impl_initialize_configuration(const loader_tag tag);
 
@@ -458,7 +462,7 @@ int loader_impl_dependencies_load(struct loader_impl_type *impl, const char *key
 
 			configuration_object_child_path(impl->config, paths_array[iterator], library_path);
 
-			struct dynlink_type *handle = dynlink_load_absolute(library_path, DYNLINK_FLAGS_BIND_LAZY | DYNLINK_FLAGS_BIND_GLOBAL);
+			struct dynlink_type *handle = dynlink_load_absolute(library_path, DYNLINK_FLAGS_BIND_LAZY | DYNLINK_FLAGS_BIND_GLOBAL | DYNLINK_FLAGS_BIND_SEARCH_PATHS);
 
 			if (handle != NULL && set_insert(impl->library_map, (const set_key)key_str, (set_value)handle) == 0)
 			{
@@ -473,7 +477,7 @@ int loader_impl_dependencies_load(struct loader_impl_type *impl, const char *key
 }
 
 #if defined(WIN32) || defined(_WIN32)
-void loader_impl_dependencies_search_paths(struct loader_impl_type *impl, const loader_tag tag)
+struct vector_type *loader_impl_dependencies_search_paths(struct loader_impl_type *impl, const loader_tag tag)
 {
 	/* Search paths have the following format and are only implemented for Windows:
 	{
@@ -481,36 +485,106 @@ void loader_impl_dependencies_search_paths(struct loader_impl_type *impl, const 
 	}
 	Relative paths are resolved against the loader configuration file's directory
 	(via configuration_object_child_path) before being registered with the OS,
-	so SetDllDirectoryA always receives an absolute path independent of CWD.
+	so AddDllDirectory always receives an absolute path independent of CWD.
 	Reference: https://github.com/metacall/core/issues/760 */
 	struct value_type *search_paths_value = configuration_value_type(impl->config, "search_paths", TYPE_ARRAY);
+	struct vector_type *search_paths;
+	struct value_type **search_paths_array;
+	size_t size, iterator;
 
 	/* Check if the loader has search paths and initialize them */
-	if (search_paths_value != NULL)
+	if (search_paths_value == NULL)
 	{
-		size_t size = value_type_count(search_paths_value);
-		struct value_type **search_paths_array = value_to_array(search_paths_value);
-		size_t iterator;
+		return NULL;
+	}
 
-		for (iterator = 0; iterator < size; ++iterator)
+	search_paths = vector_create_type(DLL_DIRECTORY_COOKIE);
+
+	if (search_paths == NULL)
+	{
+		return NULL;
+	}
+
+	size = value_type_count(search_paths_value);
+	search_paths_array = value_to_array(search_paths_value);
+
+	for (iterator = 0; iterator < size; ++iterator)
+	{
+		if (value_type_id(search_paths_array[iterator]) == TYPE_STRING)
 		{
-			if (value_type_id(search_paths_array[iterator]) == TYPE_STRING)
+			char resolved_path[PORTABILITY_PATH_SIZE];
+			wchar_t wide_path[PORTABILITY_PATH_SIZE];
+			DLL_DIRECTORY_COOKIE cookie;
+			size_t position;
+
+			configuration_object_child_path(impl->config, search_paths_array[iterator], resolved_path);
+
+			if (MultiByteToWideChar(CP_ACP, 0, resolved_path, -1, wide_path, PORTABILITY_PATH_SIZE) == 0)
 			{
-				char resolved_path[PORTABILITY_PATH_SIZE];
+				log_write("metacall", LOG_LEVEL_ERROR, "Failed to convert the DLL directory %s in loader '%s'", resolved_path, tag);
+				continue;
+			}
 
-				configuration_object_child_path(impl->config, search_paths_array[iterator], resolved_path);
-
-				if (SetDllDirectoryA(resolved_path) == FALSE)
+			for (position = 0; wide_path[position] != L'\0'; ++position)
+			{
+				if (wide_path[position] == L'/')
 				{
-					log_write("metacall", LOG_LEVEL_ERROR, "Failed to register the DLL directory %s in loader '%s'; dependencies with other dependant DLLs may fail to load", resolved_path, tag);
+					wide_path[position] = L'\\';
 				}
 			}
+
+			cookie = AddDllDirectory(wide_path);
+
+			if (cookie == NULL)
+			{
+				log_write("metacall", LOG_LEVEL_ERROR, "Failed to register the DLL directory %s in loader '%s'; dependencies with other dependant DLLs may fail to load", resolved_path, tag);
+				continue;
+			}
+
+			vector_push_back(search_paths, &cookie);
 		}
 	}
+
+	return search_paths;
+}
+
+void loader_impl_dependencies_search_paths_destroy(struct vector_type *search_paths)
+{
+	size_t iterator, size;
+
+	if (search_paths == NULL)
+	{
+		return;
+	}
+
+	size = vector_size(search_paths);
+
+	for (iterator = 0; iterator < size; ++iterator)
+	{
+		DLL_DIRECTORY_COOKIE *cookie = vector_at(search_paths, iterator);
+
+		RemoveDllDirectory(*cookie);
+	}
+
+	vector_destroy(search_paths);
 }
 #endif
 
 int loader_impl_dependencies(struct loader_impl_type *impl, struct plugin_type *d, const loader_tag tag)
+{
+#if defined(WIN32) || defined(_WIN32)
+	struct vector_type *search_paths = loader_impl_dependencies_search_paths(impl, tag);
+	int result = loader_impl_dependencies_initialize(impl, d, tag);
+
+	loader_impl_dependencies_search_paths_destroy(search_paths);
+
+	return result;
+#else
+	return loader_impl_dependencies_initialize(impl, d, tag);
+#endif
+}
+
+int loader_impl_dependencies_initialize(struct loader_impl_type *impl, struct plugin_type *d, const loader_tag tag)
 {
 	/* Dependencies have the following format:
 	{
@@ -551,10 +625,6 @@ int loader_impl_dependencies(struct loader_impl_type *impl, struct plugin_type *
 
 	/* Initialize the loader detour */
 	impl->d = d;
-
-#if defined(WIN32) || defined(_WIN32)
-	loader_impl_dependencies_search_paths(impl, tag);
-#endif
 
 	/* Check if the loader has dependencies and load them */
 	if (dependencies_value != NULL)
